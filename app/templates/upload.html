@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Загрузка изображений{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Загрузка изображений</h2>
+    
+    <form method="post" action="/admin/upload" enctype="multipart/form-data">
+      <div class="filters-row">
+        <div class="form-group">
+          <label>Категория *</label>
+          <select id="category" name="category_id" class="form-control" required>
+            <option value="" disabled selected>Выберите категорию</option>
+            {% for c in categories %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Подкатегория *</label>
+          <select id="subcategory" name="subcategory_id" class="form-control" required>
+            <option value="" disabled selected>Сначала выберите категорию</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Файлы изображений *</label>
+        <div class="file-input-wrapper">
+          <input type="file" name="files" accept="image/*" multiple required id="fileInput" />
+          <label for="fileInput" class="file-input-label">
+            <span class="file-input-icon">📁</span>
+            <div>
+              <div class="file-input-text">Выберите файлы изображений</div>
+              <div class="file-input-hint">Перетащите файлы сюда или нажмите для выбора</div>
+            </div>
+          </label>
+        </div>
+        
+        <div class="file-list" id="fileList">
+          <!-- Здесь будут отображаться выбранные файлы -->
+        </div>
+        
+        <small style="color: #666; margin-top: 10px; display: block;">
+          Поддерживаемые форматы: JPG, PNG, WebP, GIF. Можно выбрать несколько файлов.
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label>Имена файлов (необязательно)</label>
+        <textarea name="names" rows="5" placeholder="Каждое имя на новой строке, по порядку файлов" class="form-control"></textarea>
+        <small style="color: #666; margin-top: 10px; display: block;">
+          Если не указать имена, файлы будут переименованы автоматически.
+        </small>
+      </div>
+
+      <button type="submit" class="btn">Загрузить изображения</button>
+    </form>
+  </div>
+
+  <script>
+    const categoryEl = document.getElementById('category');
+    const subcategoryEl = document.getElementById('subcategory');
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    
+    // Обработка выбора файлов
+    fileInput.addEventListener('change', function(e) {
+      const files = Array.from(e.target.files);
+      displayFiles(files);
+    });
+    
+    // Отображение выбранных файлов
+    function displayFiles(files) {
+      if (files.length === 0) {
+        fileList.classList.remove('show');
+        return;
+      }
+      
+      fileList.innerHTML = '';
+      files.forEach((file, index) => {
+        const fileItem = document.createElement('div');
+        fileItem.className = 'file-item';
+        fileItem.innerHTML = `
+          <span class="file-name">${file.name}</span>
+          <span class="file-size">${formatFileSize(file.size)}</span>
+          <button type="button" class="file-remove" onclick="removeFile(${index})">×</button>
+        `;
+        fileList.appendChild(fileItem);
+      });
+      
+      fileList.classList.add('show');
+    }
+    
+    // Форматирование размера файла
+    function formatFileSize(bytes) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    
+    // Удаление файла
+    function removeFile(index) {
+      const dt = new DataTransfer();
+      const files = Array.from(fileInput.files);
+      files.splice(index, 1);
+      
+      files.forEach(file => dt.items.add(file));
+      fileInput.files = dt.files;
+      
+      displayFiles(files);
+    }
+    
+    // Drag and Drop
+    const fileInputLabel = document.querySelector('.file-input-label');
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      fileInputLabel.addEventListener(eventName, preventDefaults, false);
+    });
+    
+    function preventDefaults(e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    
+    ['dragenter', 'dragover'].forEach(eventName => {
+      fileInputLabel.addEventListener(eventName, highlight, false);
+    });
+    
+    ['dragleave', 'drop'].forEach(eventName => {
+      fileInputLabel.addEventListener(eventName, unhighlight, false);
+    });
+    
+    function highlight(e) {
+      fileInputLabel.style.borderColor = '#5a6fd8';
+      fileInputLabel.style.background = 'linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%)';
+    }
+    
+    function unhighlight(e) {
+      fileInputLabel.style.borderColor = '#667eea';
+      fileInputLabel.style.background = 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)';
+    }
+    
+    fileInputLabel.addEventListener('drop', handleDrop, false);
+    
+    function handleDrop(e) {
+      const dt = e.dataTransfer;
+      const files = Array.from(dt.files);
+      
+      // Фильтруем только изображения
+      const imageFiles = files.filter(file => file.type.startsWith('image/'));
+      
+      if (imageFiles.length > 0) {
+        // Создаем новый FileList
+        const dt = new DataTransfer();
+        imageFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+        
+        displayFiles(imageFiles);
+      }
+    }
+    
+    // Обработка категорий
+    categoryEl.addEventListener('change', async () => {
+      const categoryId = categoryEl.value;
+      if (!categoryId) {
+        subcategoryEl.innerHTML = '<option value="" disabled selected>Сначала выберите категорию</option>';
+        return;
+      }
+      
+      subcategoryEl.innerHTML = '<option value="" disabled selected>Загрузка...</option>';
+      try {
+        const res = await fetch(`/admin/subcategories?category_id=${categoryId}`);
+        const data = await res.json();
+        subcategoryEl.innerHTML = '<option value="" disabled selected>Выберите подкатегорию</option>';
+        data.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          subcategoryEl.appendChild(opt);
+        });
+      } catch (error) {
+        subcategoryEl.innerHTML = '<option value="" disabled selected>Ошибка загрузки</option>';
+      }
+    });
+  </script>
+{% endblock %}
+
+

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Изображения{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Управление изображениями</h2>
+    
+    <div class="filters">
+      <form method="get" action="/admin/images">
+        <div class="filters-row">
+          <div class="form-group">
+            <label>Категория</label>
+            <select name="category_id" class="form-control">
+              <option value="">Все категории</option>
+              {% for c in categories %}
+                <option value="{{ c.id }}" {% if filter_category_id and c.id == filter_category_id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label>Подкатегория</label>
+            <select name="subcategory_id" class="form-control">
+              <option value="">Все подкатегории</option>
+              {% for s in subcategories %}
+                <option value="{{ s.id }}" {% if filter_subcategory_id and s.id == filter_subcategory_id %}selected{% endif %}>{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label>Поиск по имени</label>
+            <input type="text" name="q" value="{{ filter_q or '' }}" placeholder="например, .jpg" class="form-control" />
+          </div>
+        </div>
+        
+        <div class="filters-row">
+          <div class="form-group">
+            <label>Дата загрузки с</label>
+            <input type="date" name="date_from" value="{{ filter_date_from or '' }}" class="form-control" />
+          </div>
+          
+          <div class="form-group">
+            <label>Дата загрузки по</label>
+            <input type="date" name="date_to" value="{{ filter_date_to or '' }}" class="form-control" />
+          </div>
+          
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <button type="submit" class="btn">Фильтровать</button>
+            <a href="/admin/images" class="btn btn-secondary" style="margin-left: 10px;">Сбросить</a>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="category-tags">
+      {% for c in categories %}
+        {% set active = 'active' if filter_category_id and c.id == filter_category_id else '' %}
+        <a class="category-tag {{ active }}" href="/admin/images?category_id={{ c.id }}&subcategory_id=&q={{ filter_q or '' }}&date_from={{ filter_date_from or '' }}&date_to={{ filter_date_to or '' }}">
+          {{ c.name }}
+          {% if category_counts.get(c.id) %}
+            <span class="category-badge">{{ category_counts.get(c.id) }}</span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="image-grid">
+      {% for it in images %}
+        <div class="image-card">
+          <img src="/admin/image/{{ it.id }}" alt="{{ it.filename }}" class="image-thumbnail" />
+          <div class="image-info">
+            <div class="image-title" title="{{ it.filename }}">{{ it.filename }}</div>
+            <div class="image-meta">Категория: {{ it.category.name if it.category else '-' }}</div>
+            <div class="image-meta">Подкатегория: {{ it.subcategory.name if it.subcategory else '-' }}</div>
+            <div class="image-meta">Размер: {{ (it.file_size / 1024) | round(1) }} KB</div>
+            <div class="image-meta">Тип: {{ it.mime_type }}</div>
+            <div class="image-actions">
+              <a href="/admin/image/{{ it.id }}/edit" class="btn btn-secondary">Редактировать</a>
+              <form method="post" action="/admin/image/{{ it.id }}/delete" onsubmit="return confirm('Удалить изображение?');" style="display: inline;">
+                <button type="submit" class="btn btn-danger">Удалить</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if total > page_size %}
+      <div class="pagination">
+        {% set pages = (total // page_size) + (1 if total % page_size > 0 else 0) %}
+        <span>Страница {{ page }} из {{ pages }} (всего {{ total }})</span>
+        
+        {% if page > 1 %}
+          <a href="/admin/images?page={{ page - 1 }}&page_size={{ page_size }}&category_id={{ filter_category_id or '' }}&subcategory_id={{ filter_subcategory_id or '' }}&q={{ filter_q or '' }}&date_from={{ filter_date_from or '' }}&date_to={{ filter_date_to or '' }}">← Назад</a>
+        {% endif %}
+        
+        {% if page < pages %}
+          <a href="/admin/images?page={{ page + 1 }}&page_size={{ page_size }}&category_id={{ filter_category_id or '' }}&subcategory_id={{ filter_subcategory_id or '' }}&q={{ filter_q or '' }}&date_from={{ filter_date_from or '' }}&date_to={{ filter_date_to or '' }}">Вперёд →</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    const categoryEl = document.querySelector('select[name="category_id"]');
+    const subcategoryEl = document.querySelector('select[name="subcategory_id"]');
+    
+    categoryEl.addEventListener('change', async () => {
+      const categoryId = categoryEl.value;
+      if (!categoryId) {
+        subcategoryEl.innerHTML = '<option value="">Все подкатегории</option>';
+        return;
+      }
+      
+      subcategoryEl.innerHTML = '<option value="">Загрузка...</option>';
+      try {
+        const res = await fetch(`/admin/subcategories?category_id=${categoryId}`);
+        const data = await res.json();
+        subcategoryEl.innerHTML = '<option value="">Все подкатегории</option>';
+        data.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          subcategoryEl.appendChild(opt);
+        });
+      } catch (error) {
+        subcategoryEl.innerHTML = '<option value="">Ошибка загрузки</option>';
+      }
+    });
+
+    // Автоматическое обновление подкатегорий при загрузке страницы
+    if (categoryEl.value) {
+      categoryEl.dispatchEvent(new Event('change'));
+    }
+  </script>
+{% endblock %}
+
+

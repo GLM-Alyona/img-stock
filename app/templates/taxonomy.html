@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Категории и подкатегории{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Управление категориями</h2>
+    
+    <form method="post" action="/admin/taxonomy/category" class="form-inline">
+      <div class="form-group">
+        <input type="hidden" name="category_id" id="cat_id" />
+        <input type="text" name="name" id="cat_name" placeholder="Название категории" class="form-control" required />
+      </div>
+      <button type="submit" class="btn">Сохранить</button>
+      <button type="button" class="btn btn-secondary" onclick="clearCat()">Очистить</button>
+    </form>
+    
+    <div class="categories-list">
+      {% if categories %}
+        {% for c in categories %}
+          <div class="category-item">
+            <div class="category-info">
+              <span class="category-name">{{ c.name }}</span>
+              <span class="category-count">{{ c.images|length if c.images else 0 }} изображений</span>
+            </div>
+            <button class="btn btn-secondary" type="button" 
+                    data-id="{{ c.id }}" 
+                    data-name="{{ c.name }}" 
+                    onclick="editCat(this.dataset.id, this.dataset.name)">
+              Редактировать
+            </button>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <p>Категории не найдены. Создайте первую категорию!</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Управление подкатегориями</h2>
+    
+    <form method="post" action="/admin/taxonomy/subcategory" class="form-inline">
+      <div class="form-group">
+        <input type="hidden" name="subcategory_id" id="sub_id" />
+        <select name="category_id" id="sub_cat" class="form-control" required>
+          <option value="">Выберите категорию</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <input type="text" name="name" id="sub_name" placeholder="Название подкатегории" class="form-control" required />
+      </div>
+      <button type="submit" class="btn">Сохранить</button>
+      <button type="button" class="btn btn-secondary" onclick="clearSub()">Очистить</button>
+    </form>
+    
+    <div class="subcategories-list">
+      {% if subcategories %}
+        {% for s in subcategories %}
+          <div class="subcategory-item">
+            <div class="subcategory-info">
+              <span class="subcategory-name">{{ s.name }}</span>
+              <span class="subcategory-category">{{ s.category.name if s.category else 'Без категории' }}</span>
+              <span class="subcategory-count">{{ s.images|length if s.images else 0 }} изображений</span>
+            </div>
+            <button class="btn btn-secondary" type="button" 
+                    data-id="{{ s.id }}" 
+                    data-name="{{ s.name }}" 
+                    data-cat="{{ s.category_id }}" 
+                    onclick="editSub(this.dataset.id, this.dataset.name, this.dataset.cat)">
+              Редактировать
+            </button>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <p>Подкатегории не найдены. Создайте первую подкатегорию!</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    function editCat(id, name) {
+      document.getElementById('cat_id').value = id;
+      document.getElementById('cat_name').value = name;
+      document.getElementById('cat_name').focus();
+    }
+    
+    function clearCat() {
+      document.getElementById('cat_id').value = '';
+      document.getElementById('cat_name').value = '';
+      document.getElementById('cat_name').focus();
+    }
+    
+    function editSub(id, name, catId) {
+      document.getElementById('sub_id').value = id;
+      document.getElementById('sub_name').value = name;
+      document.getElementById('sub_cat').value = String(catId);
+      document.getElementById('sub_name').focus();
+    }
+    
+    function clearSub() {
+      document.getElementById('sub_id').value = '';
+      document.getElementById('sub_name').value = '';
+      document.getElementById('sub_cat').value = '';
+      document.getElementById('sub_name').focus();
+    }
+  </script>
+{% endblock %}
+

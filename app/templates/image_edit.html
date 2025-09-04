@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Редактирование изображения{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Редактирование изображения</h2>
+    
+    <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start;">
+      <div style="flex: 1; min-width: 300px;">
+        <div class="image-card image-edit">
+          <img src="/admin/image/{{ image.id }}" alt="{{ image.filename }}" class="image-thumbnail" />
+          <div class="image-info">
+            <div class="image-title">{{ image.filename }}</div>
+            <div class="image-meta">Размер: {{ (image.file_size / 1024) | round(1) }} KB</div>
+            <div class="image-meta">Тип: {{ image.mime_type }}</div>
+            <div class="image-meta">Загружено: {{ image.created_at.strftime('%d.%m.%Y %H:%M') if image.created_at else 'Неизвестно' }}</div>
+          </div>
+        </div>
+      </div>
+      
+      <div style="flex: 1; min-width: 300px;">
+        <form method="post" action="/admin/image/{{ image.id }}">
+          <div class="form-group">
+            <label>Категория *</label>
+            <select id="category" name="category_id" class="form-control" required>
+              {% for c in categories %}
+                <option value="{{ c.id }}" {% if image.category_id==c.id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Подкатегория *</label>
+            <select id="subcategory" name="subcategory_id" class="form-control" required data-current-subcategory="{{ image.subcategory_id or '' }}">
+              {% for s in subcategories %}
+                <option value="{{ s.id }}" {% if image.subcategory_id==s.id %}selected{% endif %}>{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Имя файла *</label>
+            <input type="text" name="filename" value="{{ image.filename }}" class="form-control" required />
+          </div>
+
+          <div class="image-actions">
+            <button type="submit" class="btn">Сохранить изменения</button>
+            <a href="/admin/images" class="btn btn-secondary">← Назад к списку</a>
+          </div>
+        </form>
+        
+        <div style="margin-top: 20px;">
+          <form method="post" action="/admin/image/{{ image.id }}/delete" onsubmit="return confirm('Удалить изображение?');">
+            <button type="submit" class="btn btn-danger">Удалить изображение</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const categoryEl = document.getElementById('category');
+    const subcategoryEl = document.getElementById('subcategory');
+    const currentSubcategory = subcategoryEl.dataset.currentSubcategory;
+    
+    categoryEl.addEventListener('change', async () => {
+      const categoryId = categoryEl.value;
+      if (!categoryId) {
+        subcategoryEl.innerHTML = '<option value="">Выберите подкатегорию</option>';
+        return;
+      }
+      
+      subcategoryEl.innerHTML = '<option value="">Загрузка...</option>';
+      try {
+        const res = await fetch(`/admin/subcategories?category_id=${categoryId}`);
+        const data = await res.json();
+        subcategoryEl.innerHTML = '<option value="">Выберите подкатегорию</option>';
+        data.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          if (s.id == currentSubcategory) {
+            opt.selected = true;
+          }
+          subcategoryEl.appendChild(opt);
+        });
+      } catch (error) {
+        subcategoryEl.innerHTML = '<option value="">Ошибка загрузки</option>';
+      }
+    });
+  </script>
+{% endblock %}
+
